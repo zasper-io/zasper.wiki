@@ -1,4 +1,4 @@
-Not of the below bindings are supported. It's a reference
+Not all of the below bindings are supported. It's a reference
 
 ## General Navigation
 
