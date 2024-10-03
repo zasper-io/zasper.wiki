@@ -5,7 +5,7 @@ Zasper is a modern IDE.
 🐥 Inspired by Jupyter
 
 
-Idea:
+## Idea:
 
 Jupyterlab is an excellent tool that most of the data scientist around the world use. 
 
