@@ -31,12 +31,12 @@ Not all of the below bindings are supported. It's a reference
 
 | Command | Windows/Linux| macOS |
 |---------|--------------|-------|
-Go to Definition/Declaration: F12 or Ctrl+Click (Windows/Linux), Cmd+Click (macOS)
-Find References: Shift+F12 (Windows/Linux), Cmd+Shift+F12 (macOS)
-Rename Symbol: F2 (Windows/Linux), Cmd+Option+R (macOS)
-Jump to Next Error/Warning: F8 (Windows/Linux), Cmd+Option+F8 (macOS)
-Jump to Previous Error/Warning: Shift+F8 (Windows/Linux), Cmd+Option+Shift+F8 (macOS)
-Code Formatting: Ctrl+Shift+F (Windows/Linux), Cmd+Option+L (macOS)
+| Go to Definition/Declaration | F12 or Ctrl+Click | Cmd+Click |
+| Find References | Shift+F12 | Cmd+Shift+F12 |
+| Rename Symbol | F2 | Cmd+Option+R |
+| Jump to Next Error/Warning | F8 | Cmd+Option+F8 |
+| Jump to Previous Error/Warning |  Shift+F8 | Cmd+Option+Shift+F8 |
+| Code Formatting|  Ctrl+Shift+F | Cmd+Option+L |
 
 ## Debugging
 
