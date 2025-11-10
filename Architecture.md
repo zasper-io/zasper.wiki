@@ -1,44 +1,126 @@
-# Core Components
+# Zasper: High-Performance IDE Architecture Document
 
-## 1. Kernel Manager
+# 1. Introduction and Goals
 
-At the heart of Zasper lies the Kernel Manager, a Go implementation that speaks to Jupyter-compatible kernels over ZeroMQ.
-It is responsible for:
+Zasper is an open-source, high-performance Integrated Development Environment (IDE) designed specifically for working with Jupyter notebooks. It is built from the ground up to serve as a modern, resource-efficient alternative to the traditional Python-based JupyterLab server stack.
 
-* Launching and tracking kernel processes
-* Forwarding execution requests and outputs
-* Managing session lifecycles and heartbeats
+### 1.1 Core Motivations
 
-Unlike traditional Jupyter servers, Zasper’s Kernel Manager is designed to run statelessly, with session metadata stored externally. This makes it suitable for horizontal scaling or embedding inside larger systems (e.g., developer sandboxes).
+The primary motivation for Zasper is to solve the performance and scalability bottlenecks inherent in the classic Python-based Jupyter Server architecture, particularly under high concurrent loads or when running on resource-constrained machines.
 
-## 2. Notebook Engine
+Metric             | JupyterLab (Python)          | Zasper (Go) | Improvement
+-------------------| ---------------------------- | ----------- | ---------------------------
+RAM Usage          | High (per session)           | Minimal     | Up to 40x Less RAM
+CPU Usage          | High                         | Low         | Up to 5x Less CPU
+Concurrency        | Limited (Python GIL/AsyncIO) | Massive     | Highly resilient under load
+Throughput/Latency | Lower                        | Higher      | Improved responsiveness
 
-The Notebook Engine provides a schema-aware abstraction over the [Jupyter Notebook v4.5 format](https://nbformat.readthedocs.io/en/latest/format_description.html)
-.
-It maps JSON structures to Go structs, such as:
+# 1.2 Target Audience
 
-```
-type Notebook struct {
-    Cells     []NotebookCell `json:"cells"`
-    Metadata  Metadata       `json:"metadata"`
-    NbFormat  int            `json:"nbformat"`
-    NbFormatMinor int        `json:"nbformat_minor"`
-}
-```
+Data Scientists and AI Engineers who require a faster, more reliable, and responsive interactive coding environment.
 
-This allows Zasper to load, modify, and serialize notebooks programmatically, a foundational capability for notebook versioning, diffing, or content APIs.
+Organizations and cloud providers looking for cost-efficient, scalable solutions for hosting multi-user notebook environments (e.g., in a "Zasper Hub" model).
 
-## 3. Content API
+Users on local, lower-spec machines who experience performance issues with traditional notebook environments.
 
-The Content API provides CRUD operations for notebooks, directories, and associated assets.
-Originally, it stored notebooks on disk, but later versions added object storage abstraction (e.g., via MinIO or AWS S3) for durability and scalability.
+## 2. High-Level Architecture (C4 Model - Level 1) 
 
-This API underpins features like:
+The Zasper architecture is primarily divided into three distinct layers: the **Client**, the **Server (Backend)**, and the **Kernel**. The architectural innovation lies in the server layer, which acts as a highly concurrent bridge between the client and the kernels.
 
-* File/ Notebook save
-* Kernel
+Component | Technology | Role
+----------| ----------- | --
+Client (Frontend) | TypeScript, SCSS, HTML | Provides the IDE/Notebook user interface in the browser.
+Server (Backend) | Go (Gorilla Framework) | Manages authentication, file I/O, and concurrent kernel sessions. Acts as the WebSocket and ZeroMQ bridge.
+Kernel | IPython, IJulia, R, etc. | Executes the user's code via the standard Jupyter Wire Protocol.
 
-# Session Manager
 
-# Terminal Manager
+# 3. Technology Stack
 
+Layer        | Primary Languages            | Key Frameworks/Libraries | Purpose
+-------------| ---------------------------- | ------------------------ | ----------
+Frontend     | TypeScript, JavaScript, SCSS | React | IDE Interface, rendering notebooks, receiving user input.
+Backend      | Go (Golang)                  | Gorilla (for WebSockets), ZeroMQ (for inter-process communication) | High-performance core server, concurrency control, routing.
+Kernel Comm. | Go / Python/R/Julia          | Jupyter Wire Protocol (via ZeroMQ/NATS) | Standardized communication between server and execution environments.
+Desktop App  | Electron                     | Electron/Go combination | Cross-platform packaging of the Web App and Go server.
+
+
+# 4. Component Deep Dive:
+
+Zasper Go Server (Backend)
+
+The Zasper Server, written in Go, is the heart of the architecture. Its design leverages Go's native concurrency model to handle kernel connections more efficiently than its Python counterparts.
+
+4.1. Kernel Session Management
+
+**Concurrency Model:** Unlike JupyterLab's reliance on Python's single-threaded AsyncIO loop, Zasper uses **Goroutines** to manage each concurrent kernel session. A Goroutine is a lightweight thread managed by the Go runtime.
+
+**Benefit:** This allows the server to efficiently handle I/O-bound (network communication) and CPU-bound (content management, message parsing) tasks in parallel across multiple CPU cores, dramatically increasing resilience and throughput.
+
+**State:** The server maintains the state of each active notebook and kernel, linking the client's WebSocket connection to the appropriate kernel process.
+
+### 4.2. Protocol Bridge and Communication
+
+Zasper acts as a sophisticated bridge that translates between web protocols and the Jupyter execution protocol.
+
+* ** Client-to-Server Communication (WebSockets):**
+
+The browser client establishes a single, persistent **WebSocket** connection with the Zasper Go Server. This is used for real-time, bi-directional messaging, allowing the client to send execution requests and the server to push results, status, and output.
+
+The Go server uses the **Gorilla WebSocket library** to handle these connections.
+
+**Server-to-Kernel Communication (ZeroMQ):**
+
+For each active kernel, the Zasper server maintains communication over **ZeroMQ (ØMQ)** sockets. ZeroMQ is a high-performance messaging library that abstracts socket types.
+
+Zasper implements the full **Jupyter Wire Protocol**, which consists of five dedicated messaging channels per kernel:
+
+**Shell:** Used for main client-kernel interactions (e.g., sending <code>execute_request</code>).
+
+**IOPub:** Used for broadcasting output (e.g., results, <code>stdout</code>, <code>stderr</code>, rich displays).
+
+**Stdin:** Used for user-interactive input requests from the kernel (rare).
+
+**Control:** Used for kernel control messages (e.g., interruptions or shutdowns).
+
+**Heartbeat:** Used for monitoring kernel liveliness and latency.
+
+**Go Native ZeroMQ:** By using a native Go implementation of ZeroMQ, Zasper avoids the overhead associated with Python bindings and ensures maximum performance.
+
+
+### 4.3. Content Management and File System
+
+
+
+The server includes a dedicated **Content Manager** module responsible for reading, writing, and listing notebook files (<code>.ipynb</code>), directories, and other assets.
+
+**Extensibility Hook:** The Content Manager is designed to be easily modified. This allows developers to integrate custom storage backends (e.g., Google Drive, S3, or a proprietary database) without altering the core kernel management logic.<h2>5. Client Architecture (Frontend) 
+
+The client is a feature-rich single-page application (SPA) that provides the user experience of an IDE.<h3>5.1. Responsibilities</h3>
+
+**Notebook Rendering:** Interprets the incoming Jupyter notebook JSON format and renders cells (code, markdown, raw) correctly.
+
+**Real-time Output:** Processes messages from the IOPub channel (received via the WebSocket) to display cell outputs, plots, and status updates in real-time.
+
+**IDE Features:** Includes standard IDE features like file browsing, terminal access, command palette, and potential version control integration.<h3>5.2. Technology</h3>The frontend is built primarily using modern web technologies (TypeScript, SCSS) for a highly responsive and fast user interface. The focus on TypeScript suggests a structured and maintainable codebase.
+
+## 6. Data Flow: Notebook Cell Execution
+
+The following sequence describes the flow of a single cell execution request:<ol><li>
+
+**Request Initiation:** The user clicks "Run Cell" in the **Client** (Browser).
+
+
+
+**WebSocket Transmission:** The Client packages an <code>execute_request</code> message and sends it over the dedicated **WebSocket** connection to the **Zasper Go Server**.
+
+**Server Routing:** The Go Server receives the WebSocket message. A dedicated Goroutine for that session processes the message and translates it into the ZeroMQ format for the Shell channel.
+
+**Kernel Communication:** The Go Server sends the message to the listening **Jupyter Kernel** process via the ZeroMQ Shell socket.
+
+**Execution:** The Kernel executes the code (e.g., Python, R).
+
+**Output Broadcast:** During and after execution, the Kernel sends output (logs, results, status updates) over the ZeroMQ IOPub socket.
+
+**Server Re-Routing:** The Go Server's Goroutine receives the IOPub message, packages it for the web, and pushes it back to the **Client** via the WebSocket connection.
+
+**Output Display:** The Client receives the message and updates the corresponding cell output in the browser interface.This efficient, Goroutine-managed bridge is what allows Zasper to handle significantly more concurrent connections and heavier load than traditional Python servers.
