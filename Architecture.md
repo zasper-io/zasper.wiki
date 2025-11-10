@@ -90,22 +90,51 @@ Zasper implements the full **Jupyter Wire Protocol**, which consists of five ded
 ### 4.3. Content Management and File System
 
 
+The Content Manager is the abstraction layer responsible for all persistence and file-related operations within Zasper. It decouples the core kernel logic from the underlying storage mechanism.
 
-The server includes a dedicated **Content Manager** module responsible for reading, writing, and listing notebook files (<code>.ipynb</code>), directories, and other assets.
+4.3.1. Responsibilities
 
-**Extensibility Hook:** The Content Manager is designed to be easily modified. This allows developers to integrate custom storage backends (e.g., Google Drive, S3, or a proprietary database) without altering the core kernel management logic.<h2>5. Client Architecture (Frontend) 
+File I/O: Reading and writing notebook files (.ipynb), raw text files, and binary assets.
 
-The client is a feature-rich single-page application (SPA) that provides the user experience of an IDE.<h3>5.1. Responsibilities</h3>
+Directory Management: Listing directories, creating new folders, and moving/renaming files.
+
+Notebook Format Handling: Ensuring correct serialization and deserialization of the Jupyter Notebook JSON format.
+
+4.3.2. Extensibility via Content Manager Interface
+
+The Content Manager is designed around an interface, making it an Extensibility Hook for different storage backends.
+
+Default Implementation: The default implementation uses the local operating system's file system, serving files from the directory where the Zasper server is started.
+
+Customization: Developers can implement a custom Content Manager interface (e.g., CustomContentManager) to integrate specialized storage solutions:
+
+Cloud Storage: Implementing methods to read/write to services like AWS S3 or Google Cloud Storage (GCS).
+
+Database Storage: Storing notebook contents in a database (e.g., MongoDB, PostgreSQL) for easier version control or multi-user access.
+
+Self-Hosted Solutions: Integration with proprietary or internal company file systems (e.g., Google Colab-like interfaces within a private cloud).
+
+This modular design is key to Zasper's enterprise viability and allows for flexible deployment models.
+
+# 5. Client Architecture (Frontend) 
+
+The client is a feature-rich single-page application (SPA) that provides the user experience of an IDE.
+
+## 5.1. Responsibilities
 
 **Notebook Rendering:** Interprets the incoming Jupyter notebook JSON format and renders cells (code, markdown, raw) correctly.
 
 **Real-time Output:** Processes messages from the IOPub channel (received via the WebSocket) to display cell outputs, plots, and status updates in real-time.
 
-**IDE Features:** Includes standard IDE features like file browsing, terminal access, command palette, and potential version control integration.<h3>5.2. Technology</h3>The frontend is built primarily using modern web technologies (TypeScript, SCSS) for a highly responsive and fast user interface. The focus on TypeScript suggests a structured and maintainable codebase.
+**IDE Features:** Includes standard IDE features like file browsing, terminal access, command palette, and potential version control integration.
+
+### 5.2. Technology
+
+The frontend is built primarily using modern web technologies (TypeScript, SCSS) for a highly responsive and fast user interface. The focus on TypeScript suggests a structured and maintainable codebase.
 
 ## 6. Data Flow: Notebook Cell Execution
 
-The following sequence describes the flow of a single cell execution request:<ol><li>
+The following sequence describes the flow of a single cell execution request:
 
 **Request Initiation:** The user clicks "Run Cell" in the **Client** (Browser).
 
